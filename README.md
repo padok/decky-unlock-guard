@@ -4,7 +4,9 @@ A [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin for S
 power and GPU limits were raised (for example with the SREP runtime patcher on BIOS F7A0131+).
 
 - **Warns** when the unlock is gone: GPU clock range back to the stock 1600 MHz, BIOS version changed,
-  or the PPT limit lower than the saved known-good state.
+  or the PPT limit lower than the saved known-good state. (Stock SteamOS does not let programs read the PPT
+  limits, so that check only works where `ryzenadj -i` can read the SMU table, e.g. with `iomem=relaxed`; the
+  GPU clock range is the check that always works.)
 - **Keeps Steam's TDP and GPU sliders raised across SteamOS updates.** A boot service in `/etc` rebuilds
   `steam-deck.toml` from the stock file and bind-mounts it over the original. It raises nothing when the
   BIOS unlock is not detected, and never sets the GPU above what the BIOS allows.

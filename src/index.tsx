@@ -69,7 +69,7 @@ function Content() {
 
   if (!s) return <PanelSection title="Status">Loadingâ€¦</PanelSection>;
   const od = s.gpu_od_max ?? 1600;
-  const ppt = s.ppt ? `${s.ppt.fast ?? "?"} / ${s.ppt.slow ?? "?"} W` : "unknown";
+  const ppt = s.ppt ? ` · PPT fast/slow ${s.ppt.fast ?? "?"} / ${s.ppt.slow ?? "?"} W` : "";
 
   return (
     <>

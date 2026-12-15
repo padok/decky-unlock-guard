@@ -1,0 +1,11 @@
+{
+  "name": "Deck Unlock Guard",
+  "author": "padok",
+  "api_version": 1,
+  "flags": ["root"],
+  "publish": {
+    "tags": ["root", "bios", "tdp", "gpu"],
+    "description": "Warns when the BIOS power/GPU unlock is gone and keeps SteamOS's TDP and GPU sliders raised across updates.",
+    "image": ""
+  }
+}

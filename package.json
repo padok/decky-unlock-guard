@@ -1,6 +1,6 @@
 {
   "name": "deck-unlock-guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Guards a Steam Deck BIOS power/GPU unlock and the SteamOS slider limits",
   "type": "module",
   "scripts": {

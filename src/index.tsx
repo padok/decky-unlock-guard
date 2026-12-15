@@ -1,5 +1,7 @@
 import {
   ButtonItem,
+  ConfirmModal,
+  showModal,
   definePlugin,
   Field,
   PanelSection,
@@ -26,6 +28,7 @@ type Status = {
   esp: string | null;
   patcher_source: string[];
   patcher_on_esp: boolean;
+  patcher_boot_entry: string | null;
   warnings: string[];
 };
 
@@ -36,6 +39,7 @@ const removeSliderFix = callable<[], Status>("remove_slider_fix");
 const setBiosAutoupdate = callable<[boolean], Status>("set_bios_autoupdate");
 const installPatcher = callable<[], Status>("install_patcher_to_esp");
 const removePatcher = callable<[], Status>("remove_patcher_from_esp");
+const rebootToPatcher = callable<[], boolean>("reboot_to_patcher");
 
 function Content() {
   const [s, setS] = useState<Status | null>(null);
@@ -144,6 +148,26 @@ function Content() {
           <PanelSectionRow>
             <ButtonItem layout="below" disabled={busy} onClick={() => run(installPatcher, "Patcher copied to the EFI partition")}>
               Install patcher to internal disk
+            </ButtonItem>
+          </PanelSectionRow>
+        )}
+        {s.patcher_on_esp && s.patcher_boot_entry && (
+          <PanelSectionRow>
+            <ButtonItem
+              layout="below"
+              disabled={busy}
+              onClick={() =>
+                showModal(
+                  <ConfirmModal
+                    strTitle="Reboot into BIOS unlock?"
+                    strDescription="The Deck restarts once into the patcher, which opens the BIOS Setup Utility with the hidden power menus. Save and exit there to boot SteamOS again."
+                    strOKButtonText="Reboot"
+                    onOK={() => rebootToPatcher()}
+                  />,
+                )
+              }
+            >
+              Reboot into BIOS unlock
             </ButtonItem>
           </PanelSectionRow>
         )}

@@ -154,6 +154,31 @@ def _esp_mount():
     return None
 
 
+BOOT_LABEL = "Deck Unlock Guard patcher"
+
+
+def _efibootmgr():
+    return _run(["efibootmgr"]).stdout
+
+
+def _bootorder():
+    m = re.search(r"^BootOrder: (\S+)", _efibootmgr(), re.M)
+    return m.group(1) if m else ""
+
+
+def _boot_entry():
+    m = re.search(r"^Boot([0-9A-F]{4})\*? " + re.escape(BOOT_LABEL), _efibootmgr(), re.M)
+    return m.group(1) if m else None
+
+
+def _esp_disk_part(esp):
+    dev = next(l.split()[0] for l in _read("/proc/mounts").splitlines() if l.split()[1] == esp)
+    name = os.path.basename(os.path.realpath(dev))
+    part = _read(f"/sys/class/block/{name}/partition").strip()
+    disk = "/dev/" + os.path.basename(os.path.dirname(os.path.realpath(f"/sys/class/block/{name}")))
+    return disk, part
+
+
 def _unit_state(unit):
     enabled = _run(["systemctl", "is-enabled", unit]).stdout.strip() or "missing"
     active = _run(["systemctl", "is-active", unit]).stdout.strip()
@@ -201,6 +226,7 @@ class Plugin:
         }
         if s["esp"]:
             s["patcher_on_esp"] = os.path.isdir(os.path.join(s["esp"], ESP_SUBDIR))
+        s["patcher_boot_entry"] = _boot_entry()
         warnings = []
         b = s["baseline"]
         if s["gpu_od_max"] is not None and s["gpu_od_max"] <= STOCK_GPU_MAX:
@@ -266,24 +292,56 @@ class Plugin:
         return await self.status()
 
     async def install_patcher_to_esp(self):
-        """Copies ~/bios-unlock/* (the user's own patcher files) to <ESP>/efi/deck-unlock/."""
+        """Copies the user's own patcher from ~/bios-unlock to the EFI partition and adds a boot entry
+        that is only ever used as a one-time BootNext (the normal boot order is kept)."""
         esp = _esp_mount()
         if not esp:
             raise RuntimeError("EFI partition is not mounted")
-        files = [f for f in os.listdir(PATCHER_SRC)] if os.path.isdir(PATCHER_SRC) else []
-        if not any(f.lower().endswith(".efi") for f in files):
-            raise RuntimeError(f"Put the patcher's .efi and config into {PATCHER_SRC} first")
+        files = sorted(os.listdir(PATCHER_SRC)) if os.path.isdir(PATCHER_SRC) else []
+        efis = [f for f in files if f.lower().endswith(".efi")]
+        cfgs = [f for f in files if f.lower().endswith(".cfg")]
+        if len(efis) != 1:
+            raise RuntimeError(f"Put exactly one patcher .efi (and its .cfg) into {PATCHER_SRC}")
         dst = os.path.join(esp, ESP_SUBDIR)
         os.makedirs(dst, exist_ok=True)
-        for f in files:
-            src = os.path.join(PATCHER_SRC, f)
-            if os.path.isfile(src):
-                shutil.copy2(src, os.path.join(dst, f))
+        for f in efis + cfgs:
+            shutil.copy2(os.path.join(PATCHER_SRC, f), os.path.join(dst, f))
+        # SREP reads its config from the root of the volume it was started from.
+        for f in cfgs:
+            shutil.copy2(os.path.join(PATCHER_SRC, f), os.path.join(esp, f))
+        data = _load()
+        data["esp_root_files"] = cfgs
+        _save(data)
         _run(["sync"])
+        if _boot_entry() is None:
+            disk, part = _esp_disk_part(esp)
+            order = _bootorder()
+            loader = "\\" + ESP_SUBDIR.replace("/", "\\") + "\\" + efis[0]
+            _run(["efibootmgr", "-q", "-c", "-d", disk, "-p", part, "-L", BOOT_LABEL, "-l", loader], check=True)
+            if order:
+                _run(["efibootmgr", "-q", "-o", order], check=True)
         return await self.status()
 
     async def remove_patcher_from_esp(self):
+        num = _boot_entry()
+        if num:
+            _run(["efibootmgr", "-q", "-b", num, "-B"])
         esp = _esp_mount()
         if esp:
             shutil.rmtree(os.path.join(esp, ESP_SUBDIR), ignore_errors=True)
+            data = _load()
+            for f in data.pop("esp_root_files", []) + ["SREP.log"]:
+                p = os.path.join(esp, f)
+                if os.path.isfile(p):
+                    os.remove(p)
+            _save(data)
         return await self.status()
+
+    async def reboot_to_patcher(self):
+        num = _boot_entry()
+        if not num:
+            raise RuntimeError("Install the patcher to the internal disk first")
+        _run(["efibootmgr", "-q", "-n", num], check=True)
+        decky.logger.info(f"BootNext set to {num}, rebooting into the BIOS unlock patcher")
+        _run(["systemctl", "reboot"])
+        return True

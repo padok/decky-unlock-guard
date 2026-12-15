@@ -146,10 +146,24 @@ def _ppt_limits():
     return vals or None
 
 
+def _vfat_mounts():
+    """{mountpoint: device} of mounted vfat filesystems (skips the autofs placeholders)."""
+    out = {}
+    for line in _read("/proc/mounts").splitlines():
+        f = line.split()
+        if len(f) >= 3 and f[2] == "vfat":
+            out[f[1]] = f[0]
+    return out
+
+
 def _esp_mount():
-    mounts = {l.split()[1] for l in _read("/proc/mounts").splitlines() if l.split()[2:3] == ["vfat"]}
     for mnt in ("/esp", "/boot/efi", "/efi", "/boot"):
-        if mnt in mounts:
+        if os.path.isdir(mnt):
+            try:
+                os.listdir(mnt)  # triggers SteamOS's on-demand (autofs) mount
+            except OSError:
+                pass
+        if mnt in _vfat_mounts():
             return mnt
     return None
 
@@ -172,10 +186,12 @@ def _boot_entry():
 
 
 def _esp_disk_part(esp):
-    dev = next(l.split()[0] for l in _read("/proc/mounts").splitlines() if l.split()[1] == esp)
+    dev = _vfat_mounts()[esp]
     name = os.path.basename(os.path.realpath(dev))
     part = _read(f"/sys/class/block/{name}/partition").strip()
     disk = "/dev/" + os.path.basename(os.path.dirname(os.path.realpath(f"/sys/class/block/{name}")))
+    if not part or not os.path.exists(disk):
+        raise RuntimeError(f"Could not find the disk of {dev}")
     return disk, part
 
 

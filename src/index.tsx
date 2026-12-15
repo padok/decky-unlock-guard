@@ -66,7 +66,7 @@ function Content() {
       setS(st);
       if (st.wanted_tdp_max) setTdp(st.wanted_tdp_max);
       const od = st.gpu_od_max ?? 1600;
-      setGpu(st.wanted_gpu_max ?? od);
+      setGpu(Math.min(st.wanted_gpu_max ?? od, od));
     });
   }, []);
 

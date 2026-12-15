@@ -350,8 +350,7 @@ class Plugin:
             raise RuntimeError("BIOS unlock not detected (GPU max 1600 MHz): redo the BIOS unlock first")
         if not (STOCK_TDP_MAX <= tdp_max <= 30):
             raise ValueError("TDP max must be 15-30 W")
-        if not (STOCK_GPU_MAX <= gpu_max <= od):
-            raise ValueError(f"GPU max must be 1600-{od} MHz (what the BIOS allows)")
+        gpu_max = max(STOCK_GPU_MAX, min(gpu_max, od))  # never above what the BIOS allows
         os.makedirs(ETC_DIR, exist_ok=True)
         with open(LIMITS_FILE, "w") as f:
             f.write(f"TDP_MAX={tdp_max}\nGPU_MAX={gpu_max}\n")

@@ -1,0 +1,22 @@
+{
+  "_doc": "BIOS versions the SREP runtime patcher is known to work on, with SHA-256 of Valve's signed BIOS files (/usr/share/jupiter_bios/<version>_sign.fd) where verified, and patcher file sets verified on real hardware. Unknown hashes block the patcher.",
+  "bios": {
+    "F7A0131": {"model": "LCD", "sha256": null, "source": "stanto.com guide"},
+    "F7A0133": {"model": "LCD", "sha256": "c8b1e749ad709bf20899eed59bd9012a8482b55003d2785134f0b17876a240d9", "source": "SteamOS 3.9.9, verified on an LCD Deck 2026-12-15"},
+    "F7G0109": {"model": "OLED", "sha256": null, "source": "stanto.com guide"},
+    "F7G0110": {"model": "OLED", "sha256": null, "source": "stanto.com guide"},
+    "F7G0112": {"model": "OLED", "sha256": null, "source": "stanto.com guide"},
+    "F7G0114": {"model": "OLED", "sha256": "a969312c04b0c3b540b9449f260dc0d100b0c66adedf85f48e9cb539774104f3", "source": "SteamOS 3.9.9 bundle, guide lists F7G0114"}
+  },
+  "patchers": [
+    {
+      "name": "stanto toolkit (SREP runtime patcher)",
+      "files": {
+        "efi": "53375d86baaab12e4d472f89e848d9958a2492b66019158e878392fe42f7dcd6",
+        "cfg": "bb976ce8595617578057592602cd150728ed4c8d8bed1ab6efe2c70cf012d9ec"
+      },
+      "bios": ["F7A0133"],
+      "source": "verified on an LCD Deck with F7A0133, 2026-12-15"
+    }
+  ]
+}

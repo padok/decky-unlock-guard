@@ -10,7 +10,12 @@ power and GPU limits were raised (for example with the SREP runtime patcher on B
 - **Keeps Steam's TDP and GPU sliders raised across SteamOS updates.** A boot service in `/etc` rebuilds
   `steam-deck.toml` from the stock file and bind-mounts it over the original. It raises nothing when the
   BIOS unlock is not detected, and never sets the GPU above what the BIOS allows.
-- **Blocks automatic BIOS updates** (masks `jupiter-biosupdate.service`) on request.
+- **Compatibility guard** (`compat.json`): BIOS versions the patcher is known to work on, with SHA-256 of
+  Valve's signed BIOS files, and verified patcher file sets (SHA-256 of the `.efi` and `.cfg`). The plugin
+  only installs or boots a patcher whose checksums match a set verified for the running BIOS, and warns
+  when the BIOS SteamOS would flash next is not on the list or has an unexpected checksum. Then you can
+  block automatic BIOS updates (masks `jupiter-biosupdate.service`). New BIOS or patcher versions are
+  added to `compat.json` in a release once verified on hardware.
 - **Copies your own patcher files** from `~/bios-unlock` to the internal EFI partition, so the unlock can be
   redone from the boot menu (Vol+ and Power → Boot From File) without a USB stick.
 

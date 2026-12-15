@@ -169,6 +169,66 @@ def _esp_mount():
 
 
 BOOT_LABEL = "Deck Unlock Guard patcher"
+PLUGIN_DIR = os.environ.get("DECKY_PLUGIN_DIR", os.path.dirname(os.path.abspath(__file__)))
+BIOS_DIR = "/usr/share/jupiter_bios"
+BIOS_UPDATER = "/usr/bin/jupiter-biosupdate"
+
+
+def _compat():
+    try:
+        with open(os.path.join(PLUGIN_DIR, "compat.json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"bios": {}, "patchers": []}
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+    except OSError:
+        return None
+    return h.hexdigest()
+
+
+def _bios_target(current):
+    """BIOS version SteamOS's updater would flash on this Deck (from its version map)."""
+    m = re.search(r'"' + re.escape(current) + r'"\s*:\s*\{\s*"default"\s*:\s*"([^"]+)"', _read(BIOS_UPDATER))
+    return m.group(1) if m else current
+
+
+def _bios_check(current, compat):
+    """Is the BIOS SteamOS ships for this Deck on the list, with the expected checksum?"""
+    target = _bios_target(current)
+    path = os.path.join(BIOS_DIR, f"{target}_sign.fd")
+    entry = compat["bios"].get(target)
+    digest = _sha256(path) if os.path.exists(path) else None
+    if entry is None:
+        problem = f"not on the patcher compatibility list"
+    elif digest and entry.get("sha256") and digest != entry["sha256"]:
+        problem = "file checksum differs from the verified one"
+    else:
+        problem = None
+    return {"target": target, "sha256": digest, "problem": problem}
+
+
+def _patcher_check(folder, bios, compat):
+    """Matches the .efi/.cfg in folder against the verified patcher sets for this BIOS."""
+    files = os.listdir(folder) if os.path.isdir(folder) else []
+    efi = [f for f in files if f.lower().endswith(".efi")]
+    cfg = [f for f in files if f.lower().endswith(".cfg")]
+    if len(efi) != 1 or len(cfg) != 1:
+        return {"ok": False, "reason": "needs exactly one .efi and one .cfg"}
+    he, hc = _sha256(os.path.join(folder, efi[0])), _sha256(os.path.join(folder, cfg[0]))
+    for p in compat.get("patchers", []):
+        if p["files"].get("efi") == he and p["files"].get("cfg") == hc:
+            if bios in p.get("bios", []):
+                return {"ok": True, "name": p["name"], "efi": he, "cfg": hc}
+            return {"ok": False, "reason": f"{p['name']} is not verified for BIOS {bios}", "efi": he, "cfg": hc}
+    return {"ok": False, "reason": "unknown patcher files (checksums not on the compatibility list)", "efi": he, "cfg": hc}
 
 
 def _efibootmgr():
@@ -243,7 +303,18 @@ class Plugin:
         if s["esp"]:
             s["patcher_on_esp"] = os.path.isdir(os.path.join(s["esp"], ESP_SUBDIR))
         s["patcher_boot_entry"] = _boot_entry()
+        compat = _compat()
+        s["bios_compatible"] = s["bios"] in compat["bios"]
+        s["bios_update_check"] = _bios_check(s["bios"], compat)
+        s["patcher_check"] = _patcher_check(PATCHER_SRC, s["bios"], compat)
         warnings = []
+        if not s["bios_compatible"]:
+            warnings.append(f"BIOS {s['bios']} is not on the patcher compatibility list.")
+        bc = s["bios_update_check"]
+        if bc["problem"] and bc["target"] != s["bios"] and s["bios_update_unit"] not in ("masked", "missing"):
+            warnings.append(f"SteamOS would update the BIOS to {bc['target']} ({bc['problem']}): switch automatic BIOS updates off.")
+        elif bc["problem"] and bc["target"] == s["bios"] and "checksum" in bc["problem"]:
+            warnings.append(f"SteamOS's copy of BIOS {bc['target']} has an unexpected checksum.")
         b = s["baseline"]
         if s["gpu_od_max"] is not None and s["gpu_od_max"] <= STOCK_GPU_MAX:
             warnings.append("BIOS GPU limit is back to stock (1600 MHz): redo the BIOS unlock.")
@@ -252,8 +323,6 @@ class Plugin:
         if b and b.get("ppt") and s["ppt"]:
             if s["ppt"].get("slow", 99) < b["ppt"].get("slow", 0) - 0.5:
                 warnings.append(f"PPT limit dropped to {s['ppt'].get('slow')} W (was {b['ppt'].get('slow')} W): redo the BIOS unlock.")
-        if s["bios_update_unit"] not in ("masked", "missing"):
-            warnings.append("Automatic BIOS updates are on: a SteamOS update may flash a stock BIOS.")
         if s["slider_fix_installed"] and not s["slider_fix_active"]:
             warnings.append("Slider fix is installed but not active: press Re-apply.")
         if not s["slider_fix_installed"] and (s["slider_tdp_max"] or 0) <= STOCK_TDP_MAX:
@@ -318,6 +387,10 @@ class Plugin:
         cfgs = [f for f in files if f.lower().endswith(".cfg")]
         if len(efis) != 1:
             raise RuntimeError(f"Put exactly one patcher .efi (and its .cfg) into {PATCHER_SRC}")
+        bios = _read("/sys/class/dmi/id/bios_version").strip()
+        chk = _patcher_check(PATCHER_SRC, bios, _compat())
+        if not chk["ok"]:
+            raise RuntimeError(f"Patcher blocked: {chk['reason']}")
         dst = os.path.join(esp, ESP_SUBDIR)
         os.makedirs(dst, exist_ok=True)
         for f in efis + cfgs:
@@ -357,6 +430,11 @@ class Plugin:
         num = _boot_entry()
         if not num:
             raise RuntimeError("Install the patcher to the internal disk first")
+        esp = _esp_mount()
+        bios = _read("/sys/class/dmi/id/bios_version").strip()
+        chk = _patcher_check(os.path.join(esp, ESP_SUBDIR), bios, _compat()) if esp else {"ok": False, "reason": "EFI partition missing"}
+        if not chk["ok"]:
+            raise RuntimeError(f"Patcher blocked: {chk['reason']}")
         _run(["efibootmgr", "-q", "-n", num], check=True)
         decky.logger.info(f"BootNext set to {num}, rebooting into the BIOS unlock patcher")
         _run(["systemctl", "reboot"])

@@ -29,6 +29,9 @@ type Status = {
   patcher_source: string[];
   patcher_on_esp: boolean;
   patcher_boot_entry: string | null;
+  bios_compatible: boolean;
+  bios_update_check: { target: string; sha256: string | null; problem: string | null };
+  patcher_check: { ok: boolean; name?: string; reason?: string };
   warnings: string[];
 };
 
@@ -69,7 +72,7 @@ function Content() {
 
   if (!s) return <PanelSection title="Status">Loading…</PanelSection>;
   const od = s.gpu_od_max ?? 1600;
-  const ppt = s.ppt ? ` � PPT fast/slow ${s.ppt.fast ?? "?"} / ${s.ppt.slow ?? "?"} W` : "";
+  const ppt = s.ppt ? ` · PPT fast/slow ${s.ppt.fast ?? "?"} / ${s.ppt.slow ?? "?"} W` : "";
 
   return (
     <>
@@ -86,7 +89,7 @@ function Content() {
           ))
         )}
         <PanelSectionRow>
-          <Field label="BIOS" description={`${s.bios} · GPU up to ${od} MHz · PPT fast/slow ${ppt}`} />
+          <Field label="BIOS" description={`${s.bios}${s.bios_compatible ? "" : " (not on compatibility list)"} · GPU up to ${od} MHz${ppt}`} />
         </PanelSectionRow>
         <PanelSectionRow>
           <Field
@@ -126,7 +129,11 @@ function Content() {
         <PanelSectionRow>
           <ToggleField
             label="Automatic BIOS updates"
-            description="Off keeps SteamOS updates from flashing a stock BIOS that drops the unlock."
+            description={
+              s.bios_update_check.problem
+                ? `SteamOS ships BIOS ${s.bios_update_check.target}: ${s.bios_update_check.problem}.`
+                : `SteamOS ships BIOS ${s.bios_update_check.target}, verified for the patcher.`
+            }
             checked={s.bios_update_unit !== "masked"}
             disabled={busy}
             onChange={(v) => run(() => setBiosAutoupdate(v))}
@@ -137,14 +144,16 @@ function Content() {
             label="Unlock patcher on internal disk"
             description={
               s.patcher_on_esp
-                ? "Installed. To redo the unlock: power off, hold Vol+ and Power, Boot From File → esp → efi → deck-unlock → the .efi, then Setup Utility."
+                ? "Installed. Reboot into it below, or: power off, hold Vol+ and Power, Boot From File → esp → efi → deck-unlock → the .efi."
                 : s.patcher_source.length
-                  ? `Found in ~/bios-unlock: ${s.patcher_source.join(", ")}`
+                  ? s.patcher_check.ok
+                    ? `Verified: ${s.patcher_check.name}`
+                    : `Blocked: ${s.patcher_check.reason}`
                   : "Put your patcher files (.efi and config) into ~/bios-unlock to install them."
             }
           />
         </PanelSectionRow>
-        {!s.patcher_on_esp && s.patcher_source.length > 0 && (
+        {!s.patcher_on_esp && s.patcher_check.ok && (
           <PanelSectionRow>
             <ButtonItem layout="below" disabled={busy} onClick={() => run(installPatcher, "Patcher copied to the EFI partition")}>
               Install patcher to internal disk

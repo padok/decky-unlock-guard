@@ -17,7 +17,7 @@ jobs:
       - name: Package plugin zip
         run: |
           mkdir -p out/deck-unlock-guard
-          cp -r dist main.py plugin.json package.json LICENSE README.md out/deck-unlock-guard/
+          cp -r dist main.py compat.json plugin.json package.json LICENSE README.md out/deck-unlock-guard/
           cd out && zip -r ../deck-unlock-guard.zip deck-unlock-guard
       - uses: softprops/action-gh-release@v2
         with:

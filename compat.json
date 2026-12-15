@@ -1,22 +1,87 @@
 {
-  "_doc": "BIOS versions the SREP runtime patcher is known to work on, with SHA-256 of Valve's signed BIOS files (/usr/share/jupiter_bios/<version>_sign.fd) where verified, and patcher file sets verified on real hardware. Unknown hashes block the patcher.",
+  "_doc": "BIOS versions the SREP runtime patcher is known to work on (per the stanto.com guide), SHA-256 of Valve's signed BIOS files (/usr/share/jupiter_bios/<version>_sign.fd) where known, and patcher file sets with SHA-256 of their .efi and .cfg, taken from the zips at stanto.com/files. Patcher files whose checksums are not listed are blocked.",
   "bios": {
-    "F7A0131": {"model": "LCD", "sha256": null, "source": "stanto.com guide"},
-    "F7A0133": {"model": "LCD", "sha256": "c8b1e749ad709bf20899eed59bd9012a8482b55003d2785134f0b17876a240d9", "source": "SteamOS 3.9.9, verified on an LCD Deck 2026-12-15"},
-    "F7G0109": {"model": "OLED", "sha256": null, "source": "stanto.com guide"},
-    "F7G0110": {"model": "OLED", "sha256": null, "source": "stanto.com guide"},
-    "F7G0112": {"model": "OLED", "sha256": null, "source": "stanto.com guide"},
-    "F7G0114": {"model": "OLED", "sha256": "a969312c04b0c3b540b9449f260dc0d100b0c66adedf85f48e9cb539774104f3", "source": "SteamOS 3.9.9 bundle, guide lists F7G0114"}
+    "F7A0131": {
+      "model": "LCD",
+      "sha256": null,
+      "source": "stanto.com guide"
+    },
+    "F7A0133": {
+      "model": "LCD",
+      "sha256": "c8b1e749ad709bf20899eed59bd9012a8482b55003d2785134f0b17876a240d9",
+      "source": "SteamOS 3.9.9, verified on an LCD Deck 2026-12-15"
+    },
+    "F7G0109": {
+      "model": "OLED",
+      "sha256": null,
+      "source": "stanto.com guide"
+    },
+    "F7G0110": {
+      "model": "OLED",
+      "sha256": null,
+      "source": "stanto.com guide"
+    },
+    "F7G0112": {
+      "model": "OLED",
+      "sha256": null,
+      "source": "stanto.com guide"
+    },
+    "F7G0114": {
+      "model": "OLED",
+      "sha256": "a969312c04b0c3b540b9449f260dc0d100b0c66adedf85f48e9cb539774104f3",
+      "source": "SteamOS 3.9.9 bundle, guide lists F7G0114"
+    }
   },
   "patchers": [
     {
-      "name": "stanto toolkit (SREP runtime patcher)",
+      "name": "stanto toolkit (30 W limit)",
+      "download": "https://www.stanto.com/files/toolkittounlock-stanto.zip",
+      "zip_sha256": "f596b72d70a2eadfde8b23ecafa8d828fd8ed02b35e064600fe55b21b527e9bc",
       "files": {
         "efi": "53375d86baaab12e4d472f89e848d9958a2492b66019158e878392fe42f7dcd6",
         "cfg": "bb976ce8595617578057592602cd150728ed4c8d8bed1ab6efe2c70cf012d9ec"
       },
-      "bios": ["F7A0133"],
-      "source": "verified on an LCD Deck with F7A0133, 2026-12-15"
+      "bios": [
+        "F7A0131",
+        "F7A0133",
+        "F7G0109",
+        "F7G0110",
+        "F7G0112",
+        "F7G0114"
+      ],
+      "verified_on": [
+        "F7A0133"
+      ],
+      "source": "stanto.com guide; verified on an LCD Deck with F7A0133, 2026-12-15"
+    },
+    {
+      "name": "stanto toolkit (50 W limit)",
+      "download": "https://www.stanto.com/files/toolkittounlock-50w-stanto.zip",
+      "zip_sha256": "8d06c896e6b3ac101ff607b5a8512ac75cd7d8322d662e02eeb1d63e741ad768",
+      "files": {
+        "efi": "53375d86baaab12e4d472f89e848d9958a2492b66019158e878392fe42f7dcd6",
+        "cfg": "aec8e0b84830834eed9d2d13c7bcba4ee720ec3509cef09208af450dc1a1f1e3"
+      },
+      "bios": [
+        "F7A0131",
+        "F7A0133",
+        "F7G0109",
+        "F7G0110",
+        "F7G0112",
+        "F7G0114"
+      ],
+      "verified_on": [],
+      "source": "stanto.com guide; same patcher as the 30 W kit, setup limit 50 W instead of 30 W"
+    }
+  ],
+  "not_supported": [
+    {
+      "name": "toolkit_to_unlock_LCD_1.0 / OLED_1.0",
+      "zip_sha256": [
+        "356d7082ad2d3be294730e9952dd307a8300494659263975411b535ea4281657",
+        "edba3890ba56b6a4eefaf698e8815b2d93c5b69a767e0d7d91434b74b7450752"
+      ],
+      "reason": "older kits that need cbs.efi or PBS.efi started by hand after the patcher; the guide says they are no longer required"
     }
   ]
 }

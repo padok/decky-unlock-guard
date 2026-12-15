@@ -14,6 +14,15 @@ power and GPU limits were raised (for example with the SREP runtime patcher on B
 
 It never flashes a BIOS and ships no patcher. Raising power limits is at your own risk.
 
+## Getting the patcher
+
+The plugin does not download the patcher. Follow
+[Stanto's guide to unlocking the LCD and OLED Steam Deck BIOS](https://www.stanto.com/steam-deck/how-to-unlock-the-lcd-and-oled-steam-deck-bios-for-increased-tdp-and-other-features/):
+back up your BIOS first (`sudo /usr/share/jupiter_bios_updater/h2offt ~/biosbkp.fd -O`), check that the
+toolkit supports your BIOS version, and do the first unlock from a USB stick. Then copy the patcher's `.efi`
+and its config file into `~/bios-unlock` and press **Install patcher to internal disk** in the plugin, so
+later unlocks need no stick.
+
 ## Install / update
 
 Install the zip from the [releases](https://github.com/padok/decky-unlock-guard/releases) with Decky's

@@ -49,6 +49,11 @@ mkdir -p /run/deck-unlock-guard
 if mountpoint -q "$STOCK"; then umount "$STOCK"; fi
 # Only raise what the BIOS really allows: GPU max from the driver's OD range, and
 # nothing at all if the BIOS unlock is gone (GPU range back to stock 1600 MHz).
+# The unit runs early in boot; wait (up to 60 s) for amdgpu to publish its clock table.
+i=0
+while ! ls /sys/class/drm/card*/device/pp_od_clk_voltage >/dev/null 2>&1 && [ $i -lt 60 ]; do
+  sleep 1; i=$((i+1))
+done
 OD=$(sed -n '/^OD_RANGE:/,/^SCLK:/ s/^SCLK: *[0-9]*Mhz *\([0-9]*\)Mhz.*/\1/p' /sys/class/drm/card*/device/pp_od_clk_voltage | head -1)
 if [ -z "$OD" ] || [ "$OD" -le 1600 ]; then
   echo "deck-unlock-guard: BIOS unlock not detected (GPU max ${OD:-?} MHz), keeping stock sliders" >&2
@@ -68,6 +73,7 @@ mount --bind "$OUT" "$STOCK"
 UNIT = f"""[Unit]
 Description=Deck Unlock Guard: raise SteamOS TDP/GPU slider limits
 Before=steamos-manager.service
+After=systemd-modules-load.service systemd-udev-trigger.service
 ConditionPathExists={LIMITS_FILE}
 
 [Service]

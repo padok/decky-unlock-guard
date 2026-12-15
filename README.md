@@ -14,14 +14,30 @@ power and GPU limits were raised (for example with the SREP runtime patcher on B
 
 It never flashes a BIOS and ships no patcher. Raising power limits is at your own risk.
 
-## Getting the patcher
+## Guide: unlock the BIOS and keep it
 
-The plugin does not download the patcher. Follow
-[Stanto's guide to unlocking the LCD and OLED Steam Deck BIOS](https://www.stanto.com/steam-deck/how-to-unlock-the-lcd-and-oled-steam-deck-bios-for-increased-tdp-and-other-features/):
-back up your BIOS first (`sudo /usr/share/jupiter_bios_updater/h2offt ~/biosbkp.fd -O`), check that the
-toolkit supports your BIOS version, and do the first unlock from a USB stick. Then copy the patcher's `.efi`
-and its config file into `~/bios-unlock` and press **Install patcher to internal disk** in the plugin, so
-later unlocks need no stick.
+The plugin does not download the patcher. It comes from
+[Stanto's guide to unlocking the LCD and OLED Steam Deck BIOS](https://www.stanto.com/steam-deck/how-to-unlock-the-lcd-and-oled-steam-deck-bios-for-increased-tdp-and-other-features/),
+which works on LCD BIOS F7A0131/F7A0133 and OLED F7G0109-F7G0114. Read it first.
+
+1. **Back up your BIOS** in Desktop Mode and keep a copy off the Deck:
+   `sudo /usr/share/jupiter_bios_updater/h2offt ~/biosbkp.fd -O`
+2. **Download the toolkit** from the guide:
+   [toolkittounlock-stanto.zip](https://www.stanto.com/files/toolkittounlock-stanto.zip)
+   (it contains `runtime-patcher.efi` and `srep_config.cfg`).
+3. **Get the files onto the Deck** - either way works:
+   - *No USB stick:* extract both files into `~/bios-unlock`, install this plugin, press
+     **Install patcher to internal disk**, then **Reboot into BIOS unlock**.
+   - *USB stick:* copy both files to the root of a FAT32 stick, power off, hold Vol+ and Power,
+     Boot From File, pick the stick and `runtime-patcher.efi`.
+4. **In the Setup Utility** (AMD CBS / PBS menus) raise Fast/Slow PPT and, on BIOS F7A0131+, the GPU clock
+   in small steps; the guide advises staying around 22 W on stock cooling. Save and exit.
+5. **In the plugin** press **Save current BIOS state as known-good**, set the slider limits and press
+   **Apply slider limits**, and switch **Automatic BIOS updates** off.
+
+The BIOS keeps the settings, but the hidden menus need the patcher again each time you want to change
+them: use **Reboot into BIOS unlock**. If the plugin warns that the unlock is gone (for example after a
+BIOS update), repeat step 4.
 
 ## Install / update
 
